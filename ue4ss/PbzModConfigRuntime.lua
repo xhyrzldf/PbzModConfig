@@ -1149,7 +1149,10 @@ function Runtime.start(providers, options)
             if model.editorChannel ~= nil then
                 if editors then editors.edit(model, value) end
             elseif model.editorAction ~= nil then
-                if editors then editors.action(model) end
+                if editors then
+                    if model.editorAction == "keybind" then state.menu.select(model.id, "binding", false) end
+                    editors.action(model)
+                end
             elseif model.section then
                 if editors then editors.close() end
                 local sections = expandedSections()
@@ -1259,7 +1262,7 @@ function Runtime.start(providers, options)
                         -- a polled key source only runs while a capture is open (keySource.demand)
                         if keyCapture == "session" and type(keySource.wake) == "function" then keySource.wake() end
                     end,
-                    schedule = schedule, cancel = cancelTimer, compactSound = true, keyCapture = keyCapture,
+                    schedule = schedule, cancel = cancelTimer, now = now, compactSound = true, keyCapture = keyCapture,
                 })
             end
             refreshRecords(state)
