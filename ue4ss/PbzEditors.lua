@@ -24,6 +24,7 @@ function Editors.create(options)
     local host, word, refresh = options.host, options.word, options.refresh
     local schedule, cancelTimer = options.schedule, options.cancel
     local sessionKeys = options.keyCapture == "session"
+    local now = options.now or os.clock
     local session, playing, timer, feedback, previewGeneration = nil, nil, nil, nil, 0
     local swallowed = {}
     local self = {}
@@ -83,19 +84,19 @@ function Editors.create(options)
             local first = child(model, "value", {})
             first.id, first.parentId = model.id, nil
             first.type, first.editorAction = "action", "keybind"
-            first.buttonLabel = capturing and word("pressKey") or model.displayValue
-            local result = {first}
-            -- Keep clearing reachable by ordinary navigation; during capture the same
-            -- navigation keys are the binding itself.
-            if clearable(model) then
-                result[#result + 1] = child(model, "clear", {type = "action", editorAction = "clear",
-                    label = word("clearBinding"), buttonLabel = word("clearBinding")})
-            end
+            first.buttonLabel = model.displayValue
             if capturing then
-                result[#result + 1] = child(model, "cancel", {type = "action", editorAction = "cancel",
-                    label = word("cancel"), buttonLabel = word("cancel")})
+                local phase = math.floor((now() - session.startedAt) / 0.45) % 2
+                first.buttonLabel = phase == 0 and "" or (model.captureLabel or word("pressKey"))
             end
-            return result
+            -- Keep row identities stable so NativeMenu updates its existing ScrollBox.
+            return {first,
+                child(model, "clear", {type = "action", editorAction = "clear",
+                    visible = model.visible ~= false and clearable(model),
+                    label = word("clearBinding"), buttonLabel = word("clearBinding")}),
+                child(model, "cancel", {type = "action", editorAction = "cancel",
+                    visible = model.visible ~= false and capturing,
+                    label = word("cancel"), buttonLabel = word("cancel")})}
         end
         if model.type == "color" then
             local editing = session ~= nil and session.id == model.id and session.kind == "color"
@@ -243,6 +244,7 @@ function Editors.create(options)
         if session and session.id == model.id then session = nil; refresh(); return true end
         session = reference(model)
         session.kind = kind
+        if kind == "keybind" then session.startedAt = now() end
         if kind == "color" then session.channels = Core.colorChannels(model.value) end
         refresh()
         return true
